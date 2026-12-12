@@ -119,12 +119,36 @@ nav .tabs button.on{background:var(--acc);color:var(--sheet);opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .btnl{display:inline-block;font-size:1rem;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer}
 #login{position:fixed;inset:0;background:var(--paper);display:none;z-index:50;padding:12px;overflow:auto}#login.on{display:block}#login .box{max-width:380px;margin-top:12vh}#login label{margin-bottom:10px}
+.bar[hidden]{display:none}
+.views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.views button{border-radius:99px}.views button.on{background:var(--acc);color:var(--sheet);border-color:var(--acc)}
+.chip{display:inline-block;padding:3px 12px;border:1px solid var(--line);border-radius:99px;background:var(--sheet);color:var(--ink);text-decoration:none;margin:2px 4px 2px 0}
+.chip:hover{border-color:var(--acc)}
+main a{color:var(--acc)}
+.pp{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
+@media(max-width:660px){.pp{grid-template-columns:1fr}.pp .ph{max-width:240px}}
+.pp .ph{aspect-ratio:4/5;border-radius:14px}
+.pn{font:650 clamp(1.6rem,4vw,2.2rem)/1.1 var(--ser);margin:0 0 4px}
+.pp h3{font:600 1.1rem var(--ser);margin:20px 0 8px;color:var(--acc)}
+.dl{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;margin-top:12px}.dl dt{color:var(--mut)}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.slot{background:var(--sheet);border:1.5px dashed var(--line);border-radius:12px;padding:10px;display:grid;gap:4px}
+.slot.ok{border:1.5px solid var(--acc)}.slot a{word-break:break-word}
+.nota{white-space:pre-wrap;background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:12px}
+.prog{height:8px;border-radius:9px;background:var(--line);margin:6px 0 14px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc)}
+.pr{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:8px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink)}
+.pr:hover{border-color:var(--acc)}.pr .cert{margin:0 0 0 auto}.pr .cert i{border:1px solid var(--stamp);color:var(--stamp)}
+.dg{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--sheet);padding:8px;max-height:75vh}
+.dg .ln{stroke:var(--mut);stroke-width:1.6;fill:none}.dg .bx{fill:var(--sheet);stroke-width:2}
+.dg text{fill:var(--ink);font-family:var(--sans)}.dg .sub{fill:var(--mut)}
+.dg .nd{cursor:pointer}.dg .nd:hover .bx,.dg .nd:focus .bx{fill:var(--accb)}
 </style>
 </head>
 <body>
 <header><div class="hd"><h1>Mis árboles genealógicos</h1><p id="sub"></p></div></header>
 <nav aria-label="Navegación"><div class="nv"><div class="tabs" id="tabs"></div><div class="act" id="act"></div></div></nav>
 <main>
+<div class="views" id="views"></div>
 <div class="bar" id="bar"></div>
 <div id="pal" class="pal" hidden></div>
 <div id="list"></div>
@@ -155,16 +179,16 @@ function gens(list){const m=new Map(list.map(p=>[p.id,p])),g={};
 
 function render(){
  applyTheme();drawPal();
- const t=$("tabs");t.replaceChildren(...names.map((n,i)=>el("button",{class:i===cur?"on":"",onclick:()=>{cur=i;q="";render()}},n,el("span",{},people.filter(p=>(p.tree||0)===i).length))));
+ const t=$("tabs");t.replaceChildren(...names.map((n,i)=>el("button",{class:i===cur?"on":"",onclick:()=>{cur=i;q="";if(view==="person")location.hash="gen";else render()}},n,el("span",{},people.filter(p=>(p.tree||0)===i).length))));
  $("sub").textContent=loaded?(people.length?people.length+" personas en 4 árboles":"Empieza añadiendo a tu primer familiar"):"";
- const bar=$("bar");bar.replaceChildren(
+ const bar=$("bar");bar.hidden=view!=="gen";drawViews();bar.replaceChildren(
   el("input",{class:"nm",value:names[cur],"aria-label":"Nombre del árbol",onchange:async e=>{names[cur]=e.target.value.trim()||"Árbol "+(cur+1);render();try{await db.doc("meta/trees").set({names})}catch(x){status("No se pudo guardar el nombre")}}}),
   el("input",{type:"search",placeholder:"Buscar persona…",value:q,"aria-label":"Buscar",oninput:e=>{q=e.target.value;renderList()}}),
   "");
  $("act").replaceChildren(el("button",{class:"p",onclick:()=>openForm(null)},"+ Añadir"),el("button",{onclick:()=>{palOpen=!palOpen;drawPal()}},"🎨 Apariencia"),el("button",{onclick:backup},"⬇ Copia"),el("label",{class:"btnl"},el("input",{type:"file",accept:".json",style:"display:none",onchange:e=>{const f=e.target.files[0];e.target.value="";if(f)importar(f)}}),"⬆ Importar"),el("button",{onclick:()=>sb.auth.signOut()},"Salir"));
  renderList()}
 
-function renderList(){
+function renderGen(){
  const L=$("list");let list=treeOf();
  if(!loaded){L.replaceChildren(el("div",{class:"empty"},"Cargando…"));return}
  if(!list.length){L.replaceChildren(el("div",{class:"empty"},"Este árbol está vacío. Pulsa «Añadir familiar» para empezar, por ejemplo con la persona más antigua que conozcas."));return}
@@ -178,13 +202,91 @@ function renderList(){
  if(!out.length)out.push(el("div",{class:"empty"},"Nadie coincide con la búsqueda."));
  L.replaceChildren(...out)}
 
+const GC=["#3b8f6e","#3a77b8","#b0529a","#d28a2d","#d0595a","#6a5fb5"],NS="http://www.w3.org/2000/svg";
+let view="gen",pid=null,zoom=1,pf="";
+const sv=(t,a={},...c)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);c.flat().forEach(x=>e.append(x&&x.nodeType?x:document.createTextNode(x==null?"":x)));return e};
+const byYr=(a,b)=>(yr(a.nac_fecha)||"9999").localeCompare(yr(b.nac_fecha)||"9999")||full(a).localeCompare(full(b));
+const okUrl=u=>/^(https:\/\/|sb:)/.test(u||"")&&U(u);
+const lifespan=p=>{const a=yr(p.nac_fecha),b=yr(p.def_fecha);return a||b?(a||"?")+" – "+(b||(p.def_fecha?"?":"")):""};
+function route(keep){const h=location.hash.slice(1);
+ if(h.startsWith("persona/")){view="person";pid=decodeURIComponent(h.slice(8));const p=people.find(x=>x.id===pid);if(p)cur=p.tree||0}
+ else{view=h==="diag"||h==="pend"?h:"gen";pid=null}
+ render();if(!keep)scrollTo(0,0)}
+window.addEventListener("hashchange",()=>route());
+function missing(p){const has=t=>(p.docs||[]).some(d=>d.tipo===t&&d.url),m=[];
+ if(!has("Nacimiento"))m.push("Nacimiento");if((p.mat_fecha||p.conyuge)&&!has("Matrimonio"))m.push("Matrimonio");if(p.def_fecha&&!has("Defunción"))m.push("Defunción");return m}
+const pendientes=()=>treeOf().map(p=>({p,m:missing(p)})).filter(x=>x.m.length);
+function drawViews(){const n=pendientes().length;
+ $("views").replaceChildren(...[["gen","Generaciones"],["diag","Diagrama"],["pend","Documentos pendientes"+(n?" ("+n+")":"")]].map(([v,l])=>el("button",{class:view===v?"on":"",onclick:()=>{location.hash=v}},l)))}
+function renderList(){const L=$("list");
+ if(!loaded){L.replaceChildren(el("div",{class:"empty"},"Cargando…"));return}
+ if(view==="person")return renderPerson(L);
+ if(view==="diag")return renderDiag(L);
+ if(view==="pend")return renderPend(L);
+ renderGen()}
+const chip=x=>el("a",{class:"chip",href:"#persona/"+encodeURIComponent(x.id)},full(x));
+function renderPerson(L){const p=people.find(x=>x.id===pid);
+ if(!p){L.replaceChildren(el("div",{class:"empty"},"No se encuentra a esta persona. ",el("a",{href:"#gen"},"Volver al árbol")));return}
+ const ev=(a,b)=>[a,b].filter(Boolean).join(" · "),row=(k,v)=>v?[el("dt",{},k),el("dd",{style:"margin:0"},v)]:[];
+ const by=a=>a.length?a.map(chip):el("span",{class:"sm"},"—");
+ const padres=[p.padre,p.madre].map(i=>people.find(x=>x.id===i)).filter(Boolean),cony=people.find(x=>x.id===p.conyuge)||people.find(x=>x.conyuge===p.id);
+ const hij=people.filter(x=>x.padre===p.id||x.madre===p.id).sort(byYr);
+ const her=people.filter(x=>x.id!==p.id&&((p.padre&&x.padre===p.padre)||(p.madre&&x.madre===p.madre))).sort(byYr);
+ const link=d=>okUrl(d.url)?el("a",{href:U(d.url),target:"_blank",rel:"noopener"},d.titulo||"Abrir documento"):el("span",{class:"sm"},d.titulo||"Documento");
+ const slots=["Nacimiento","Matrimonio","Defunción"].map(t=>{const ds=(p.docs||[]).filter(d=>d.tipo===t&&d.url);return el("div",{class:"slot"+(ds.length?" ok":"")},el("b",{},t),ds.length?ds.map(link):el("span",{class:"sm"},"Falta el certificado"))});
+ const otros=(p.docs||[]).filter(d=>d.tipo==="Otro"&&d.url);
+ L.replaceChildren(el("p",{},el("a",{href:"#gen"},"← Volver al árbol")),
+  el("div",{class:"pp"},
+   el("div",{class:"ph"},p.foto&&U(p.foto)?el("img",{src:U(p.foto),alt:""}):full(p).charAt(0).toUpperCase()),
+   el("div",{},el("h2",{class:"pn"},full(p)),el("div",{class:"yrs"},lifespan(p)),
+    el("div",{style:"margin-top:10px"},el("button",{class:"p",onclick:()=>openForm(p)},"Editar ficha")),
+    el("div",{class:"dl"},row("Nacimiento",ev(p.nac_fecha,p.nac_lugar)),row("Matrimonio",ev(p.mat_fecha,p.mat_lugar)),row("Defunción",ev(p.def_fecha,p.def_lugar)),row("Profesión",p.profesion)),
+    el("h3",{},"Familia"),
+    el("div",{class:"dl"},el("dt",{},"Padres"),el("dd",{style:"margin:0"},by(padres)),el("dt",{},"Pareja"),el("dd",{style:"margin:0"},by(cony?[cony]:[])),el("dt",{},"Hermanos"),el("dd",{style:"margin:0"},by(her)),el("dt",{},"Hijos"),el("dd",{style:"margin:0"},by(hij))),
+    el("h3",{},"Certificados"),el("div",{class:"slots"},slots),
+    otros.length?[el("h3",{},"Otros documentos"),el("div",{},otros.map(d=>el("div",{},link(d))))]:"",
+    p.notas?[el("h3",{},"Notas"),el("p",{class:"nota"},p.notas)]:"")))}
+function renderPend(L){const all=treeOf(),pe=pendientes(),ok=all.length-pe.length,f=pe.filter(x=>!pf||x.m.includes(pf)),pct=all.length?Math.round(ok/all.length*100):0;
+ const sel=el("select",{style:"width:auto;margin-bottom:6px","aria-label":"Filtrar"},[["","Todos los pendientes"],["Nacimiento","Falta nacimiento"],["Matrimonio","Falta matrimonio"],["Defunción","Falta defunción"]].map(([v,l])=>el("option",{value:v},l)));
+ sel.value=pf;sel.onchange=()=>{pf=sel.value;renderList()};
+ L.replaceChildren(el("p",{},ok+" de "+all.length+" personas tienen todos sus certificados ("+pct+" %). El matrimonio se pide si hay pareja o fecha de boda, y la defunción si hay fecha de fallecimiento."),el("div",{class:"prog"},el("i",{style:"width:"+pct+"%"})),sel,
+  f.length?f.sort((a,b)=>byYr(a.p,b.p)).map(x=>el("a",{class:"pr",href:"#persona/"+encodeURIComponent(x.p.id)},el("b",{},full(x.p)),el("span",{class:"yrs"},lifespan(x.p)),el("span",{class:"cert"},x.m.map(t=>el("i",{},"Falta "+t.toLowerCase()))))):el("div",{class:"empty"},all.length?"No hay documentos pendientes.":"Este árbol está vacío."))}
+function renderDiag(L){const list=treeOf();
+ if(!list.length){L.replaceChildren(el("div",{class:"empty"},"Añade familiares para ver el diagrama."));return}
+ const W=150,H=62,CG=12,SG=26,VG=74,m=new Map(list.map(p=>[p.id,p])),placed=new Set();
+ const hasPar=p=>m.has(p.padre)||m.has(p.madre),spouseOf=p=>m.get(p.conyuge)||list.find(x=>x.conyuge===p.id);
+ function build(p,d){if(placed.has(p.id))return null;placed.add(p.id);
+  const sp=spouseOf(p),ms=[p];if(sp&&!placed.has(sp.id)){ms.push(sp);placed.add(sp.id)}
+  const ch=[];ms.forEach(a=>list.filter(c=>c.padre===a.id||c.madre===a.id).forEach(c=>{if(!ch.includes(c))ch.push(c)}));
+  const subs=ch.sort(byYr).map(c=>build(c,d+1)).filter(Boolean),own=ms.length*W+(ms.length-1)*CG,cw=subs.reduce((t,u)=>t+u.w,0)+SG*Math.max(0,subs.length-1);
+  return{ms,d,subs,own,cw,w:Math.max(own,cw)}}
+ const roots=[];
+ list.filter(p=>!hasPar(p)).sort(byYr).forEach(p=>{const sp=spouseOf(p);if(sp&&hasPar(sp))return;const u=build(p,0);if(u)roots.push(u)});
+ list.forEach(p=>{if(!placed.has(p.id)){const u=build(p,0);if(u)roots.push(u)}});
+ let maxD=0,x0=20;
+ const place=(u,left)=>{u.cx=left+u.w/2;maxD=Math.max(maxD,u.d);let l=left+(u.w-u.cw)/2;u.subs.forEach(c=>{place(c,l);l+=c.w+SG})};
+ roots.forEach(r=>{place(r,x0);x0+=r.w+60});
+ const tw=x0-40,th=40+(maxD+1)*H+maxD*VG,g=sv("g");let k=0;
+ function node(p,x,y,col){const a=sv("g",{class:"nd",tabindex:"0",role:"link","aria-label":full(p),transform:"translate("+x+","+y+")"}),nm=full(p),id="c"+(k++),ph=p.foto&&U(p.foto);
+  a.onclick=()=>{location.hash="persona/"+encodeURIComponent(p.id)};a.onkeydown=e=>{if(e.key==="Enter")a.onclick()};
+  a.append(sv("title",{},nm),sv("rect",{width:W,height:H,rx:10,class:"bx",style:"stroke:"+col}),sv("circle",{cx:30,cy:H/2,r:20,fill:col,"fill-opacity":".2"}),
+   ph?[sv("clipPath",{id},sv("circle",{cx:30,cy:H/2,r:20})),sv("image",{href:ph,x:10,y:H/2-20,width:40,height:40,"clip-path":"url(#"+id+")",preserveAspectRatio:"xMidYMid slice"})]:sv("text",{x:30,y:H/2+6,"text-anchor":"middle","font-size":17,style:"fill:"+col},nm.charAt(0).toUpperCase()),
+   sv("text",{x:56,y:26,"font-size":12.5,"font-weight":600},nm.length>16?nm.slice(0,15)+"…":nm),sv("text",{x:56,y:44,"font-size":11,class:"sub"},lifespan(p)));return a}
+ function draw(u){const y=20+u.d*(H+VG),left=u.cx-u.own/2;
+  if(u.ms.length>1)g.append(sv("line",{class:"ln",x1:left+W,y1:y+H/2,x2:left+W+CG,y2:y+H/2}));
+  if(u.subs.length){const ay=u.ms.length>1?y+H/2:y+H,by=y+H+VG/2,xs=u.subs.map(c=>c.cx-c.own/2+W/2).concat(u.cx);
+   g.append(sv("path",{class:"ln",d:"M"+u.cx+" "+ay+"V"+by+"M"+Math.min(...xs)+" "+by+"H"+Math.max(...xs)+u.subs.map(c=>"M"+(c.cx-c.own/2+W/2)+" "+by+"V"+(y+H+VG)).join("")}))}
+  u.ms.forEach((p,i)=>g.append(node(p,left+i*(W+CG),y,GC[u.d%6])));u.subs.forEach(draw)}
+ roots.forEach(draw);
+ const svg=sv("svg",{viewBox:"0 0 "+tw+" "+th,width:tw*zoom,height:th*zoom,role:"img","aria-label":"Diagrama del árbol"},g),zb=(l,fn)=>el("button",{onclick:()=>{zoom=fn(zoom);renderList()}},l);
+ L.replaceChildren(el("div",{class:"row",style:"margin-bottom:8px;align-items:center"},zb("−",z=>Math.max(.4,z-.2)),zb("+",z=>Math.min(2.4,z+.2)),zb("Ajustar",()=>1),el("span",{class:"sm"},"Pulsa una persona para ver su ficha.")),el("div",{class:"dg"},svg))}
 function nameOf(id){const p=people.find(x=>x.id===id);return p?full(p):""}
 function card(p){
  const y=[yr(p.nac_fecha),yr(p.def_fecha)];const yrs=y[0]||y[1]?(y[0]||"?")+" – "+(y[1]||(p.def_fecha?"?":"")):"";
  const par=[nameOf(p.padre),nameOf(p.madre)].filter(Boolean).join(" y ");
  const has=t=>(p.docs||[]).some(d=>d.tipo===t&&d.url);
  const cr=[["Nacimiento","Nac."],["Matrimonio","Mat."],["Defunción","Def."]].map(([t,l])=>el("i",{class:has(t)?"ok":"",title:has(t)?"Certificado de "+t.toLowerCase()+" adjunto":"Sin certificado de "+t.toLowerCase()},l));
- return el("button",{class:"card",onclick:()=>openForm(p)},
+ return el("button",{class:"card",onclick:()=>{location.hash="persona/"+encodeURIComponent(p.id)}},
   el("div",{class:"ph"},p.foto?el("img",{src:U(p.foto),alt:""}):full(p).charAt(0).toUpperCase()),
   el("div",{class:"bd"},el("span",{class:"nmx"},full(p)),yrs?el("span",{class:"yrs"},yrs):"",
   par?el("div",{class:"sm"},"Hijo/a de "+par):"",
@@ -222,7 +324,7 @@ function openForm(p){
  drawDocs();
  let sure=false;
  const del=p?el("button",{class:"d",onclick:async e=>{if(!sure){sure=true;e.target.textContent="¿Seguro? Pulsa de nuevo";return}
-   try{await db.doc("people/"+draft.id).delete();close()}catch(x){status("No se pudo borrar")}}},"Eliminar"):el("span");
+   try{await db.doc("people/"+draft.id).delete();close();if(view==="person")location.hash="gen"}catch(x){status("No se pudo borrar")}}},"Eliminar"):el("span");
  const save=el("button",{class:"p",onclick:async()=>{
    if(!(draft.nombre||"").trim()){status("Escribe al menos un nombre");return}
    try{const d={...draft};await db.doc("people/"+d.id).set(d);
@@ -268,7 +370,7 @@ async function load(){
  if(a.error){loaded=true;render();status("Error al leer: "+a.error.message);return}
  people=a.data.map(r=>({...r.datos,id:r.id,tree:r.arbol}));
  (b.data||[]).forEach(r=>{if(r.clave==="trees"&&Array.isArray(r.valor.names))names=r.valor.names.concat(["","","",""]).slice(0,4).map((n,i)=>n||"Árbol "+(i+1));if(r.clave==="theme")theme={...theme,...r.valor}});
- loaded=true;render();sign()}
+ loaded=true;route(true);sign()}
 const put=async(t,row)=>{const r=await sb.from(t).upsert(row);if(r.error)throw r.error};
 const dbx={collection:()=>({doc:()=>({id:crypto.randomUUID()})}),
  doc:path=>{const[c,id]=path.split("/");return{
@@ -283,7 +385,7 @@ async function importar(file){try{const j=JSON.parse(await file.text()),ps=j.per
  for(const p of ps){const d={...p,id:m[p.id]};["padre","madre","conyuge"].forEach(k=>{d[k]=m[p[k]]||""});await put("personas",{id:d.id,arbol:d.tree||0,datos:d})}
  if(j.arboles)await put("ajustes",{clave:"trees",valor:{names:j.arboles}});await load();status("Importadas "+ps.length+" personas")}catch(e){status("No se pudo importar: "+(e.message||e))}}
 (async()=>{
- db=dbx;assets=assetsx;dl=dlx;render();
+ db=dbx;assets=assetsx;dl=dlx;route(true);
  const go=async()=>{$("login").classList.remove("on");await load()};
  const login=async()=>{$("lmsg").textContent="Entrando…";const r=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
   if(r.error){$("lmsg").textContent="No se pudo entrar: "+r.error.message;return}$("pw").value="";$("lmsg").textContent="";go()};
