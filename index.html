@@ -142,6 +142,8 @@ main a{color:var(--acc)}
 .dg .ln{stroke:var(--mut);stroke-width:1.6;fill:none}.dg .bx{fill:var(--sheet);stroke-width:2}
 .dg text{fill:var(--ink);font-family:var(--sans)}.dg .sub{fill:var(--mut)}
 .dg .nd{cursor:pointer}.dg .nd:hover .bx,.dg .nd:focus .bx{fill:var(--accb)}
+.dg{max-height:none;height:78vh;min-height:360px;resize:vertical}
+.dg .ln.x{stroke:var(--acc);stroke-dasharray:6 4}
 </style>
 </head>
 <body>
@@ -203,7 +205,7 @@ function renderGen(){
  L.replaceChildren(...out)}
 
 const GC=["#3b8f6e","#3a77b8","#b0529a","#d28a2d","#d0595a","#6a5fb5"],NS="http://www.w3.org/2000/svg";
-let view="gen",pid=null,zoom=1,pf="",bs=0;try{bs=+localStorage.getItem("bs")||0}catch(e){}
+let view="gen",pid=null,pf="",dg={w:190,h:66,c:1};try{dg={...dg,...JSON.parse(localStorage.getItem("dg")||"{}")}}catch(e){}
 const sv=(t,a={},...c)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);c.flat().forEach(x=>e.append(x&&x.nodeType?x:document.createTextNode(x==null?"":x)));return e};
 const byYr=(a,b)=>(yr(a.nac_fecha)||"9999").localeCompare(yr(b.nac_fecha)||"9999")||full(a).localeCompare(full(b));
 const okUrl=u=>/^(https:\/\/|sb:)/.test(u||"")&&U(u);
@@ -251,9 +253,9 @@ function renderPend(L){const all=treeOf(),pe=pendientes(),ok=all.length-pe.lengt
  sel.value=pf;sel.onchange=()=>{pf=sel.value;renderList()};
  L.replaceChildren(el("p",{},ok+" de "+all.length+" personas tienen todos sus certificados ("+pct+" %). El matrimonio se pide si hay pareja o fecha de boda, y la defunción si hay fecha de fallecimiento."),el("div",{class:"prog"},el("i",{style:"width:"+pct+"%"})),sel,
   f.length?f.sort((a,b)=>byYr(a.p,b.p)).map(x=>el("a",{class:"pr",href:"#persona/"+encodeURIComponent(x.p.id)},el("b",{},full(x.p)),el("span",{class:"yrs"},lifespan(x.p)),el("span",{class:"cert"},x.m.map(t=>el("i",{},"Falta "+t.toLowerCase()))))):el("div",{class:"empty"},all.length?"No hay documentos pendientes.":"Este árbol está vacío."))}
-function renderDiag(L){const list=treeOf();
+function paintDiag(L){const list=treeOf();
  if(!list.length){L.replaceChildren(el("div",{class:"empty"},"Añade familiares para ver el diagrama."));return}
- const SZ=[[180,1],[270,1.3],[350,1.6]][bs]||[180,1],W=SZ[0],s=SZ[1],H=Math.round(62*s),fit=(t,n)=>t.length>n?t.slice(0,n-1)+"…":t,CG=12,SG=26,VG=74,m=new Map(list.map(p=>[p.id,p])),placed=new Set();
+ const W=dg.w,H=dg.h,c=dg.c,fit=(t,n)=>{n=Math.max(2,n);return t.length>n?t.slice(0,n-1)+"…":t},CG=12,SG=26,VG=Math.round(40+H*.5),m=new Map(list.map(p=>[p.id,p])),placed=new Set();
  const hasPar=p=>m.has(p.padre)||m.has(p.madre),spouseOf=p=>m.get(p.conyuge)||list.find(x=>x.conyuge===p.id);
  function build(p,d){if(placed.has(p.id))return null;placed.add(p.id);
   const sp=spouseOf(p),ms=[p];if(sp&&!placed.has(sp.id)){ms.push(sp);placed.add(sp.id)}
@@ -267,20 +269,34 @@ function renderDiag(L){const list=treeOf();
  const place=(u,left)=>{u.cx=left+u.w/2;maxD=Math.max(maxD,u.d);let l=left+(u.w-u.cw)/2;u.subs.forEach(c=>{place(c,l);l+=c.w+SG})};
  roots.forEach(r=>{place(r,x0);x0+=r.w+60});
  const tw=x0-40,th=40+(maxD+1)*H+maxD*VG,g=sv("g");let k=0;
- function node(p,x,y,col){const a=sv("g",{class:"nd",tabindex:"0",role:"link","aria-label":full(p),transform:"translate("+x+","+y+")"}),nm=full(p),id="c"+(k++),ph=p.foto&&U(p.foto),r=20*s,tx=56*s,nx=Math.floor((W-tx-6)/(7.4*s)),ax=Math.floor((W-tx-6)/(6.4*s));
+ function node(p,x,y,col){const a=sv("g",{class:"nd",tabindex:"0",role:"link","aria-label":full(p),transform:"translate("+x+","+y+")"}),nm=full(p),id="c"+(k++),ph=p.foto&&U(p.foto),r=Math.min(20*c,H/2-5),cx=10+r,tx=cx+r+10,lh=15*c,y0=H/2-lh+4*c,nx=Math.floor((W-tx-6)/(7.4*c)),ax=Math.floor((W-tx-6)/(6.4*c));
   a.onclick=()=>{location.hash="persona/"+encodeURIComponent(p.id)};a.onkeydown=e=>{if(e.key==="Enter")a.onclick()};
-  a.append(sv("title",{},nm),sv("rect",{width:W,height:H,rx:10*s,class:"bx",style:"stroke:"+col}),sv("circle",{cx:30*s,cy:H/2,r,fill:col,"fill-opacity":".2"}),
-   ph?[sv("clipPath",{id},sv("circle",{cx:30*s,cy:H/2,r})),sv("image",{href:ph,x:10*s,y:H/2-r,width:2*r,height:2*r,"clip-path":"url(#"+id+")",preserveAspectRatio:"xMidYMid slice"})]:sv("text",{x:30*s,y:H/2+6*s,"text-anchor":"middle","font-size":17*s,style:"fill:"+col},nm.charAt(0).toUpperCase()),
-   sv("clipPath",{id:"t"+id},sv("rect",{x:tx-2,y:0,width:W-tx-2,height:H})),
-   sv("g",{"clip-path":"url(#t"+id+")"},sv("text",{x:tx,y:H*.39,"font-size":12.5*s,"font-weight":600},fit(p.nombre||"Sin nombre",nx)),sv("text",{x:tx,y:H*.645,"font-size":11.5*s},fit(p.apellidos||"",ax)),sv("text",{x:tx,y:H*.885,"font-size":11*s,class:"sub"},lifespan(p))));return a}
+  a.append(sv("title",{},nm),sv("rect",{width:W,height:H,rx:10,class:"bx",style:"stroke:"+col}),sv("circle",{cx,cy:H/2,r,fill:col,"fill-opacity":".2"}),
+   ph?[sv("clipPath",{id},sv("circle",{cx,cy:H/2,r})),sv("image",{href:ph,x:cx-r,y:H/2-r,width:2*r,height:2*r,"clip-path":"url(#"+id+")",preserveAspectRatio:"xMidYMid slice"})]:sv("text",{x:cx,y:H/2+r*.3,"text-anchor":"middle","font-size":r*.85,style:"fill:"+col},nm.charAt(0).toUpperCase()),
+   sv("clipPath",{id:"t"+id},sv("rect",{x:tx-2,y:2,width:W-tx-2,height:H-4})),
+   sv("g",{"clip-path":"url(#t"+id+")"},sv("text",{x:tx,y:y0,"font-size":12.5*c,"font-weight":600},fit(p.nombre||"Sin nombre",nx)),sv("text",{x:tx,y:y0+lh,"font-size":11.5*c},fit(p.apellidos||"",ax)),sv("text",{x:tx,y:y0+2*lh,"font-size":11*c,class:"sub"},lifespan(p))));return a}
+ const pos={},anch={},treeLink={},unitOf={};
  function draw(u){const y=20+u.d*(H+VG),left=u.cx-u.own/2;
   if(u.ms.length>1)g.append(sv("line",{class:"ln",x1:left+W,y1:y+H/2,x2:left+W+CG,y2:y+H/2}));
   if(u.subs.length){const ay=u.ms.length>1?y+H/2:y+H,by=y+H+VG/2,xs=u.subs.map(c=>c.cx-c.own/2+W/2).concat(u.cx);
    g.append(sv("path",{class:"ln",d:"M"+u.cx+" "+ay+"V"+by+"M"+Math.min(...xs)+" "+by+"H"+Math.max(...xs)+u.subs.map(c=>"M"+(c.cx-c.own/2+W/2)+" "+by+"V"+(y+H+VG)).join("")}))}
-  u.ms.forEach((p,i)=>g.append(node(p,left+i*(W+CG),y,GC[u.d%6])));u.subs.forEach(draw)}
+  u.ms.forEach((p,i)=>{pos[p.id]={x:left+i*(W+CG),y};unitOf[p.id]=u;anch[p.id]={x:u.cx,y:u.ms.length>1?y+H/2:y+H,u};g.append(node(p,left+i*(W+CG),y,GC[u.d%6]))});u.subs.forEach(c=>{treeLink[c.ms[0].id]=u;draw(c)})}
  roots.forEach(draw);
- const svg=sv("svg",{viewBox:"0 0 "+tw+" "+th,width:tw*zoom,height:th*zoom,role:"img","aria-label":"Diagrama del árbol"},g),zb=(l,fn)=>el("button",{onclick:()=>{zoom=fn(zoom);renderList()}},l);
- L.replaceChildren(el("div",{class:"row",style:"margin-bottom:8px;align-items:center"},zb("−",z=>Math.max(.4,z-.2)),zb("+",z=>Math.min(2.4,z+.2)),zb("Ajustar",()=>1),el("label",{class:"sm",style:"display:flex;gap:6px;align-items:center"},"Tamaño de las cajas",(()=>{const o=el("select",{style:"width:auto"},["Normal","Grande","Muy grande"].map((n,i)=>el("option",{value:i},n)));o.value=bs;o.onchange=()=>{bs=+o.value;try{localStorage.setItem("bs",bs)}catch(e){}renderList()};return o})()),el("span",{class:"sm"},"Pulsa una persona para ver su ficha.")),el("div",{class:"dg"},svg))}
+ const ex=sv("g"),done=new Set();
+ list.forEach(c=>{const pc=pos[c.id];if(!pc)return;const su=new Set();
+  [c.padre,c.madre].forEach(i=>{const a=anch[i];if(!a||treeLink[c.id]===a.u||pc.y<=a.y||su.has(a.u))return;su.add(a.u);
+   ex.append(sv("path",{class:"ln x",d:"M"+a.x+" "+a.y+"V"+(pc.y-14)+"H"+(pc.x+W/2)+"V"+pc.y}))});
+  const s2=pos[c.conyuge],key=[c.id,c.conyuge].sort().join("|");
+  if(s2&&!done.has(key)&&unitOf[c.id]!==unitOf[c.conyuge]){done.add(key);const x1=pc.x+W/2,x2=s2.x+W/2;
+   ex.append(sv("path",{class:"ln x",d:pc.y===s2.y?"M"+x1+" "+(pc.y+H)+"V"+(pc.y+H+12)+"H"+x2+"V"+(s2.y+H):"M"+x1+" "+(pc.y+H/2)+"L"+x2+" "+(s2.y+H/2)}))}});
+ g.prepend(ex);
+ L.replaceChildren(sv("svg",{viewBox:"0 0 "+tw+" "+th,width:tw,height:th,role:"img","aria-label":"Diagrama del árbol",style:"display:block;margin:0 auto"},g))}
+function renderDiag(L){const box=el("div",{class:"dg"}),save=()=>{try{localStorage.setItem("dg",JSON.stringify(dg))}catch(e){}};
+ const sl=(lbl,key,min,max,st,fmt)=>{const o=el("input",{type:"range",min,max,step:st,style:"width:140px;padding:0"}),v=el("span",{class:"sm"},fmt(dg[key]));o.value=dg[key];
+  o.oninput=()=>{dg[key]=+o.value;v.textContent=fmt(dg[key]);paintDiag(box)};o.onchange=save;
+  return el("label",{class:"sm",style:"display:flex;gap:6px;align-items:center"},lbl,o,v)};
+ L.replaceChildren(el("div",{class:"row",style:"margin-bottom:6px;align-items:center;gap:6px 18px"},sl("Ancho de caja","w",120,420,10,v=>v+" px"),sl("Alto de caja","h",50,180,4,v=>v+" px"),sl("Zoom del contenido","c",.7,2.2,.1,v=>Math.round(v*100)+" %"),el("button",{onclick:()=>{dg={w:190,h:66,c:1};save();renderList()}},"Restablecer")),
+  el("p",{class:"sm",style:"margin:0 0 8px"},"El tamaño de las cajas y el de su contenido se ajustan por separado. Las líneas discontinuas unen a personas de familias distintas: un hijo con la familia de su otro progenitor, o una pareja que no queda junta. Pulsa una persona para ver su ficha."),box);paintDiag(box)}
 function nameOf(id){const p=people.find(x=>x.id===id);return p?full(p):""}
 function card(p){
  const y=[yr(p.nac_fecha),yr(p.def_fecha)];const yrs=y[0]||y[1]?(y[0]||"?")+" – "+(y[1]||(p.def_fecha?"?":"")):"";
