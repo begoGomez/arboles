@@ -144,13 +144,22 @@ main a{color:var(--acc)}
 .dg .nd{cursor:pointer}.dg .nd:hover .bx,.dg .nd:focus .bx{fill:var(--accb)}
 .dg{max-height:none;height:78vh;min-height:360px;resize:vertical}
 .dg .ln.x{stroke:var(--acc);stroke-dasharray:6 4}
+.vrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.vrow .views{margin:0}
+#gs{flex:1;min-width:200px;max-width:340px;margin-left:auto}
+.tag{font-size:.72rem;font-weight:600;border-radius:99px;padding:1px 9px;border:1px solid var(--line)}
+.tag.error{border-color:var(--stamp);color:var(--stamp)}.tag.aviso{border-color:#d28a2d;color:#b07020}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:20px}
+.yh{font:600 1.1rem var(--ser);margin:18px 0 4px;position:relative}
+.yh::before{content:"";position:absolute;left:-29px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--acc);border:3px solid var(--paper)}
+.ev{display:block;padding:6px 12px;margin:5px 0;background:var(--sheet);border:1px solid var(--line);border-left:5px solid var(--c,#999);border-radius:8px;text-decoration:none;color:var(--ink)}
+.ev:hover{border-color:var(--c)}.ev.n{--c:#3b8f6e}.ev.m{--c:#d28a2d}.ev.d{--c:#8a8f98}
 </style>
 </head>
 <body>
 <header><div class="hd"><h1>Mis árboles genealógicos</h1><p id="sub"></p></div></header>
 <nav aria-label="Navegación"><div class="nv"><div class="tabs" id="tabs"></div><div class="act" id="act"></div></div></nav>
 <main>
-<div class="views" id="views"></div>
+<div class="vrow"><div class="views" id="views"></div><input id="gs" type="search" placeholder="🔍 Buscar en los 4 árboles…" aria-label="Buscar en todos los árboles"></div>
 <div class="bar" id="bar"></div>
 <div id="pal" class="pal" hidden></div>
 <div id="list"></div>
@@ -212,19 +221,22 @@ const okUrl=u=>/^(https:\/\/|sb:)/.test(u||"")&&U(u);
 const lifespan=p=>{const a=yr(p.nac_fecha),b=yr(p.def_fecha);return a||b?(a||"?")+" – "+(b||(p.def_fecha?"?":"")):""};
 function route(keep){const h=location.hash.slice(1);
  if(h.startsWith("persona/")){view="person";pid=decodeURIComponent(h.slice(8));const p=people.find(x=>x.id===pid);if(p)cur=p.tree||0}
- else{view=h==="diag"||h==="pend"?h:"gen";pid=null}
+ else{view=["diag","pend","tiempo","avisos"].includes(h)?h:h==="buscar"?"search":"gen";pid=null}
  render();if(!keep)scrollTo(0,0)}
 window.addEventListener("hashchange",()=>route());
 function missing(p){const has=t=>(p.docs||[]).some(d=>d.tipo===t&&d.url),m=[];
  if(!has("Nacimiento"))m.push("Nacimiento");if((p.mat_fecha||p.conyuge)&&!has("Matrimonio"))m.push("Matrimonio");if(p.def_fecha&&!has("Defunción"))m.push("Defunción");return m}
 const pendientes=()=>treeOf().map(p=>({p,m:missing(p)})).filter(x=>x.m.length);
-function drawViews(){const n=pendientes().length;
- $("views").replaceChildren(...[["gen","Generaciones"],["diag","Diagrama"],["pend","Documentos pendientes"+(n?" ("+n+")":"")]].map(([v,l])=>el("button",{class:view===v?"on":"",onclick:()=>{location.hash=v}},l)))}
+function drawViews(){const n=pendientes().length,a=issues(treeOf()).length;
+ $("views").replaceChildren(...[["gen","Generaciones"],["diag","Diagrama"],["tiempo","Línea de tiempo"],["pend","Documentos pendientes"+(n?" ("+n+")":"")],["avisos","Revisión"+(a?" ("+a+")":"")]].map(([v,l])=>el("button",{class:view===v?"on":"",onclick:()=>{location.hash=v}},l)))}
 function renderList(){const L=$("list");
  if(!loaded){L.replaceChildren(el("div",{class:"empty"},"Cargando…"));return}
  if(view==="person")return renderPerson(L);
  if(view==="diag")return renderDiag(L);
  if(view==="pend")return renderPend(L);
+ if(view==="tiempo")return renderTiempo(L);
+ if(view==="avisos")return renderAvisos(L);
+ if(view==="search")return renderSearch(L);
  renderGen()}
 const chip=x=>el("a",{class:"chip",href:"#persona/"+encodeURIComponent(x.id)},full(x));
 function renderPerson(L){const p=people.find(x=>x.id===pid);
@@ -252,7 +264,7 @@ function renderPend(L){const all=treeOf(),pe=pendientes(),ok=all.length-pe.lengt
  const sel=el("select",{style:"width:auto;margin-bottom:6px","aria-label":"Filtrar"},[["","Todos los pendientes"],["Nacimiento","Falta nacimiento"],["Matrimonio","Falta matrimonio"],["Defunción","Falta defunción"]].map(([v,l])=>el("option",{value:v},l)));
  sel.value=pf;sel.onchange=()=>{pf=sel.value;renderList()};
  L.replaceChildren(el("p",{},ok+" de "+all.length+" personas tienen todos sus certificados ("+pct+" %). El matrimonio se pide si hay pareja o fecha de boda, y la defunción si hay fecha de fallecimiento."),el("div",{class:"prog"},el("i",{style:"width:"+pct+"%"})),sel,
-  f.length?f.sort((a,b)=>byYr(a.p,b.p)).map(x=>el("a",{class:"pr",href:"#persona/"+encodeURIComponent(x.p.id)},el("b",{},full(x.p)),el("span",{class:"yrs"},lifespan(x.p)),el("span",{class:"cert"},x.m.map(t=>el("i",{},"Falta "+t.toLowerCase()))))):el("div",{class:"empty"},all.length?"No hay documentos pendientes.":"Este árbol está vacío."))}
+  ...(f.length?f.sort((a,b)=>byYr(a.p,b.p)).map(x=>el("a",{class:"pr",href:"#persona/"+encodeURIComponent(x.p.id)},el("b",{},full(x.p)),el("span",{class:"yrs"},lifespan(x.p)),el("span",{class:"cert"},x.m.map(t=>el("i",{},"Falta "+t.toLowerCase()))))):[el("div",{class:"empty"},all.length?"No hay documentos pendientes.":"Este árbol está vacío.")]))}
 function paintDiag(L){const list=treeOf();
  if(!list.length){L.replaceChildren(el("div",{class:"empty"},"Añade familiares para ver el diagrama."));return}
  const W=dg.w,H=dg.h,c=dg.c,fit=(t,n)=>{n=Math.max(2,n);return t.length>n?t.slice(0,n-1)+"…":t},CG=12,SG=26,VG=Math.round(40+H*.5),m=new Map(list.map(p=>[p.id,p])),placed=new Set();
@@ -297,6 +309,49 @@ function renderDiag(L){const box=el("div",{class:"dg"}),save=()=>{try{localStora
   return el("label",{class:"sm",style:"display:flex;gap:6px;align-items:center"},lbl,o,v)};
  L.replaceChildren(el("div",{class:"row",style:"margin-bottom:6px;align-items:center;gap:6px 18px"},sl("Ancho de caja","w",120,420,10,v=>v+" px"),sl("Alto de caja","h",50,180,4,v=>v+" px"),sl("Zoom del contenido","c",.7,2.2,.1,v=>Math.round(v*100)+" %"),el("button",{onclick:()=>{dg={w:190,h:66,c:1};save();renderList()}},"Restablecer")),
   el("p",{class:"sm",style:"margin:0 0 8px"},"El tamaño de las cajas y el de su contenido se ajustan por separado. Las líneas discontinuas unen a personas de familias distintas: un hijo con la familia de su otro progenitor, o una pareja que no queda junta. Pulsa una persona para ver su ficha."),box);paintDiag(box)}
+let gq="",tf="";
+const norm=t=>(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+$("gs").addEventListener("input",e=>{gq=e.target.value;if(gq.trim()){if(view!=="search")location.hash="buscar";else renderList()}else if(view==="search")location.hash="gen"});
+function issues(list){const m=new Map(list.map(p=>[p.id,p])),o=[],Y=x=>+yr(x)||0,add=(p,msg,sev)=>o.push({p,msg,sev:sev||"aviso"});
+ list.forEach(p=>{const by=Y(p.nac_fecha),dy=Y(p.def_fecha),my=Y(p.mat_fecha);
+  if(by&&dy&&dy<by)add(p,"Fallece en "+dy+", antes de nacer en "+by,"error");
+  else if(by&&dy&&dy-by>110)add(p,"Habría vivido "+(dy-by)+" años: revisa las fechas");
+  if(my&&by&&my<by+14)add(p,"Se casa en "+my+", con "+(my-by)+" años: revisa las fechas");
+  if(my&&dy&&my>dy)add(p,"Se casa en "+my+", después de fallecer en "+dy,"error");
+  ["padre","madre"].forEach(k=>{const id=p[k];if(!id)return;
+   if(id===p.id){add(p,"Aparece como su propio "+k,"error");return}
+   const q=m.get(id);if(!q){add(p,"El "+k+" indicado ya no existe en este árbol");return}
+   const qb=Y(q.nac_fecha),qd=Y(q.def_fecha),ed=by-qb,su="su "+k+" ("+full(q)+")";
+   if(qb&&by){if(ed<0)add(p,"Nace en "+by+", antes que "+su+", nacido en "+qb,"error");
+    else if(ed<14)add(p,su+" tenía "+ed+" años al nacer");
+    else if(k==="madre"&&ed>50)add(p,su+" tenía "+ed+" años al nacer: revisa las fechas");
+    else if(k==="padre"&&ed>75)add(p,su+" tenía "+ed+" años al nacer: revisa las fechas")}
+   if(by&&qd&&by>qd+(k==="madre"?0:1))add(p,"Nace en "+by+", después de fallecer "+su+" en "+qd,"error")});
+  if(p.conyuge){const q=m.get(p.conyuge);if(!q)add(p,"La pareja indicada ya no existe en este árbol");else if(q.conyuge!==p.id)add(p,"La pareja indicada ("+full(q)+") no lo tiene como pareja")}});
+ return o.sort((a,b)=>(a.sev==="error"?0:1)-(b.sev==="error"?0:1)||byYr(a.p,b.p))}
+function renderAvisos(L){const is=issues(treeOf());
+ L.replaceChildren(el("p",{},is.length?"Hay "+is.length+" cosas que revisar en «"+names[cur]+"». Solo se comparan años y relaciones, así que pueden ser datos correctos pero poco habituales.":"No se han encontrado problemas en las fechas ni en las relaciones de este árbol."),
+  ...is.map(x=>el("a",{class:"pr",href:"#persona/"+encodeURIComponent(x.p.id)},el("span",{class:"tag "+x.sev},x.sev==="error"?"Error":"Revisar"),el("b",{},full(x.p)),el("span",{class:"sm"},x.msg))))}
+function renderTiempo(L){const ev=[],seen=new Set(),tp=[["","Todo"],["n","Nacimientos"],["m","Bodas"],["d","Defunciones"]];
+ treeOf().forEach(p=>{const by=+yr(p.nac_fecha),dy=+yr(p.def_fecha),my=+yr(p.mat_fecha);
+  if(by)ev.push({y:by,t:"n",p,txt:"Nace "+full(p),lug:p.nac_lugar});
+  if(my){const q=people.find(x=>x.id===p.conyuge),k=[p.id,q?q.id:""].sort().join("|");if(!seen.has(k)){seen.add(k);ev.push({y:my,t:"m",p,txt:"Boda de "+full(p)+(q?" y "+full(q):""),lug:p.mat_lugar||(q&&q.mat_lugar)})}}
+  if(dy)ev.push({y:dy,t:"d",p,txt:"Fallece "+full(p),lug:p.def_lugar})});
+ const o="nmd",f=ev.filter(e=>!tf||e.t===tf).sort((a,b)=>a.y-b.y||o.indexOf(a.t)-o.indexOf(b.t)),sel=el("select",{style:"width:auto","aria-label":"Filtrar"},tp.map(([v,l])=>el("option",{value:v},l)));
+ sel.value=tf;sel.onchange=()=>{tf=sel.value;renderList()};
+ let last=0;const rows=[];f.forEach(e=>{if(e.y!==last){rows.push(el("div",{class:"yh"},e.y));last=e.y}
+  rows.push(el("a",{class:"ev "+e.t,href:"#persona/"+encodeURIComponent(e.p.id)},e.txt,e.lug?el("span",{class:"sm"}," · "+e.lug):""))});
+ L.replaceChildren(el("p",{class:"sm"},"Acontecimientos con año de «"+names[cur]+"», en orden cronológico."),sel,f.length?el("div",{class:"tl"},rows):el("div",{class:"empty"},"Todavía no hay fechas en este árbol."))}
+function renderSearch(L){const ws=norm(gq).split(/\s+/).filter(Boolean);
+ if(!ws.length){L.replaceChildren(el("div",{class:"empty"},"Escribe para buscar en los cuatro árboles."));return}
+ const J=(a,b)=>[a,b].filter(Boolean).join(" "),res=[];
+ people.forEach(p=>{const fs=[["Nombre",full(p)],["Nacimiento",J(p.nac_fecha,p.nac_lugar)],["Matrimonio",J(p.mat_fecha,p.mat_lugar)],["Defunción",J(p.def_fecha,p.def_lugar)],["Profesión",p.profesion],["Notas",p.notas],["Documentos",(p.docs||[]).map(d=>d.titulo).join(" ")]];
+  if(!ws.every(w=>norm(fs.map(x=>x[1]).join(" | ")).includes(w)))return;
+  const h=fs.slice(1).find(x=>norm(x[1]).includes(ws[0])),sn=h?(()=>{const i=Math.max(0,norm(h[1]).indexOf(ws[0]));return h[0]+": "+(i>40?"…":"")+h[1].slice(Math.max(0,i-40),i+70)+(h[1].length>i+70?"…":"")})():"";
+  res.push({p,sn})});
+ res.sort((a,b)=>(a.p.tree||0)-(b.p.tree||0)||byYr(a.p,b.p));
+ L.replaceChildren(el("p",{},res.length?res.length+" resultado"+(res.length>1?"s":"")+" para «"+gq.trim()+"»"+(res.length>100?" (se muestran los 100 primeros)":""):"No hay resultados para «"+gq.trim()+"»."),
+  ...res.slice(0,100).map(x=>el("a",{class:"pr",href:"#persona/"+encodeURIComponent(x.p.id)},el("b",{},full(x.p)),el("span",{class:"yrs"},lifespan(x.p)),el("span",{class:"tag"},names[x.p.tree||0]),x.sn?el("span",{class:"sm",style:"flex-basis:100%"},x.sn):"")))}
 function nameOf(id){const p=people.find(x=>x.id===id);return p?full(p):""}
 function card(p){
  const y=[yr(p.nac_fecha),yr(p.def_fecha)];const yrs=y[0]||y[1]?(y[0]||"?")+" – "+(y[1]||(p.def_fecha?"?":"")):"";
