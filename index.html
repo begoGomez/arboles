@@ -153,6 +153,7 @@ main a{color:var(--acc)}
 .yh::before{content:"";position:absolute;left:-29px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--acc);border:3px solid var(--paper)}
 .ev{display:block;padding:6px 12px;margin:5px 0;background:var(--sheet);border:1px solid var(--line);border-left:5px solid var(--c,#999);border-radius:8px;text-decoration:none;color:var(--ink)}
 .ev:hover{border-color:var(--c)}.ev.n{--c:#3b8f6e}.ev.m{--c:#d28a2d}.ev.d{--c:#8a8f98}
+.ev.h{--c:#6a5fb5;background:transparent;border-style:dashed;border-left-style:solid;font-size:.92rem}
 </style>
 </head>
 <body>
@@ -332,16 +333,33 @@ function issues(list){const m=new Map(list.map(p=>[p.id,p])),o=[],Y=x=>+yr(x)||0
 function renderAvisos(L){const is=issues(treeOf());
  L.replaceChildren(el("p",{},is.length?"Hay "+is.length+" cosas que revisar en «"+names[cur]+"». Solo se comparan años y relaciones, así que pueden ser datos correctos pero poco habituales.":"No se han encontrado problemas en las fechas ni en las relaciones de este árbol."),
   ...is.map(x=>el("a",{class:"pr",href:"#persona/"+encodeURIComponent(x.p.id)},el("span",{class:"tag "+x.sev},x.sev==="error"?"Error":"Revisar"),el("b",{},full(x.p)),el("span",{class:"sm"},x.msg))))}
-function renderTiempo(L){const ev=[],seen=new Set(),tp=[["","Todo"],["n","Nacimientos"],["m","Bodas"],["d","Defunciones"]];
+const HIST=[[1701,1714,"Guerra de Sucesión Española","ES"],[1802,0,"Rotura del pantano de Puentes, en Lorca: cientos de víctimas","MU"],[1808,1814,"Guerra de la Independencia","ES"],[1812,0,"Constitución de Cádiz","ES"],
+[1829,0,"Terremoto de Torrevieja, que arrasó pueblos de la Vega Baja y se sintió en la Región de Murcia","MU"],[1833,1840,"Primera Guerra Carlista","ES"],[1836,0,"Desamortización de Mendizábal","ES"],
+[1868,0,"Revolución «La Gloriosa» y fin del reinado de Isabel II","ES"],[1871,0,"Entra en vigor el Registro Civil; antes solo hay libros parroquiales","ES"],[1873,1874,"Primera República","ES"],[1873,1874,"Cantón de Cartagena","MU"],
+[1874,0,"Restauración borbónica con Alfonso XII","ES"],[1879,0,"Riada de Santa Teresa (14–15 de octubre): el Segura desborda en Murcia y la Vega Baja, con cientos de víctimas","MU"],[1885,0,"Epidemia de cólera en España","ES"],
+[1898,0,"Desastre del 98: España pierde Cuba, Puerto Rico y Filipinas","ES"],[1909,0,"Semana Trágica y guerra de Marruecos","ES"],[1914,1918,"Primera Guerra Mundial, con España neutral","ES"],[1918,1919,"Gripe de 1918, mal llamada «española»","ES"],
+[1921,0,"Desastre de Annual, en Marruecos","ES"],[1923,1930,"Dictadura de Primo de Rivera","ES"],[1931,0,"Proclamación de la Segunda República (14 de abril)","ES"],[1933,0,"Las mujeres votan por primera vez en España","ES"],
+[1936,1939,"Guerra Civil Española","ES"],[1939,0,"Fin de la Guerra Civil (1 de abril)","ES"],[1939,0,"Cartagena: sublevación y salida de la flota en marzo; la Región de Murcia es ocupada a finales de ese mes","MU"],
+[1939,1975,"Dictadura franquista","ES"],[1939,1952,"Posguerra, hambre y cartillas de racionamiento","ES"],[1939,1945,"Segunda Guerra Mundial, con España fuera del conflicto","ES"],[1959,0,"Plan de Estabilización","ES"],
+[1960,1975,"Gran ola de emigración interior y a Europa","ES"],[1971,0,"Se aprueba el trasvase Tajo-Segura (primeras aguas en 1979)","MU"],[1975,0,"Muerte de Franco y comienzo de la Transición","ES"],[1978,0,"Constitución española","ES"],
+[1981,0,"Intento de golpe de Estado del 23-F","ES"],[1982,0,"Estatuto de Autonomía de la Región de Murcia","MU"],[1986,0,"España ingresa en la Comunidad Europea","ES"],[1992,0,"Juegos Olímpicos de Barcelona y Expo de Sevilla","ES"],
+[2002,0,"Llega el euro","ES"],[2008,0,"Comienza la crisis económica","ES"],[2011,0,"Terremoto de Lorca (11 de mayo)","MU"],[2020,0,"Pandemia de COVID-19 y estado de alarma","ES"]];
+let hES=true,hMU=true;
+function renderTiempo(L){const ev=[],seen=new Set(),tp=[["","Todo"],["n","Nacimientos"],["m","Bodas"],["d","Defunciones"],["h","Solo historia"]];
  treeOf().forEach(p=>{const by=+yr(p.nac_fecha),dy=+yr(p.def_fecha),my=+yr(p.mat_fecha);
   if(by)ev.push({y:by,t:"n",p,txt:"Nace "+full(p),lug:p.nac_lugar});
   if(my){const q=people.find(x=>x.id===p.conyuge),k=[p.id,q?q.id:""].sort().join("|");if(!seen.has(k)){seen.add(k);ev.push({y:my,t:"m",p,txt:"Boda de "+full(p)+(q?" y "+full(q):""),lug:p.mat_lugar||(q&&q.mat_lugar)})}}
   if(dy)ev.push({y:dy,t:"d",p,txt:"Fallece "+full(p),lug:p.def_lugar})});
- const o="nmd",f=ev.filter(e=>!tf||e.t===tf).sort((a,b)=>a.y-b.y||o.indexOf(a.t)-o.indexOf(b.t)),sel=el("select",{style:"width:auto","aria-label":"Filtrar"},tp.map(([v,l])=>el("option",{value:v},l)));
- sel.value=tf;sel.onchange=()=>{tf=sel.value;renderList()};
+ const ys=ev.map(e=>e.y),y0=Math.min(...ys),y1=Math.max(...ys);
+ const hist=ys.length?HIST.filter(h=>(h[3]==="ES"?hES:hMU)&&h[0]<=y1&&(h[1]||h[0])>=y0).map(h=>({y:h[0],t:"h",sc:h[3],txt:h[2]+(h[1]?" ("+h[0]+"–"+h[1]+")":"")})):[];
+ const o="nmdh",fam=ev.filter(e=>!tf||e.t===tf),f=fam.concat(hist).sort((a,b)=>a.y-b.y||o.indexOf(a.t)-o.indexOf(b.t));
+ const sel=el("select",{style:"width:auto","aria-label":"Filtrar"},tp.map(([v,l])=>el("option",{value:v},l)));sel.value=tf;sel.onchange=()=>{tf=sel.value;renderList()};
+ const cb=(lbl,get,set)=>{const i=el("input",{type:"checkbox"});i.checked=get();i.onchange=()=>{set(i.checked);renderList()};return el("label",{class:"chk"},i,lbl)};
  let last=0;const rows=[];f.forEach(e=>{if(e.y!==last){rows.push(el("div",{class:"yh"},e.y));last=e.y}
-  rows.push(el("a",{class:"ev "+e.t,href:"#persona/"+encodeURIComponent(e.p.id)},e.txt,e.lug?el("span",{class:"sm"}," · "+e.lug):""))});
- L.replaceChildren(el("p",{class:"sm"},"Acontecimientos con año de «"+names[cur]+"», en orden cronológico."),sel,f.length?el("div",{class:"tl"},rows):el("div",{class:"empty"},"Todavía no hay fechas en este árbol."))}
+  rows.push(e.t==="h"?el("div",{class:"ev h"},el("span",{class:"tag"},e.sc==="MU"?"Murcia":"España")," "+e.txt):el("a",{class:"ev "+e.t,href:"#persona/"+encodeURIComponent(e.p.id)},e.txt,e.lug?el("span",{class:"sm"}," · "+e.lug):""))});
+ L.replaceChildren(el("p",{class:"sm"},"Acontecimientos de «"+names[cur]+"» en orden cronológico, con la historia de España y de Murcia entre los años de la familia. La selección histórica es orientativa: contrasta las fechas antes de citarlas."),
+  el("div",{class:"row",style:"align-items:center;gap:6px 16px;margin-bottom:6px"},sel,cb("Historia de España",()=>hES,v=>hES=v),cb("Historia de Murcia",()=>hMU,v=>hMU=v)),
+  f.length?el("div",{class:"tl"},rows):el("div",{class:"empty"},"Todavía no hay fechas en este árbol."))}
 function renderSearch(L){const ws=norm(gq).split(/\s+/).filter(Boolean);
  if(!ws.length){L.replaceChildren(el("div",{class:"empty"},"Escribe para buscar en los cuatro árboles."));return}
  const J=(a,b)=>[a,b].filter(Boolean).join(" "),res=[];
