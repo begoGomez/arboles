@@ -154,13 +154,25 @@ main a{color:var(--acc)}
 .ev{display:block;padding:6px 12px;margin:5px 0;background:var(--sheet);border:1px solid var(--line);border-left:5px solid var(--c,#999);border-radius:8px;text-decoration:none;color:var(--ink)}
 .ev:hover{border-color:var(--c)}.ev.n{--c:#3b8f6e}.ev.m{--c:#d28a2d}.ev.d{--c:#8a8f98}
 .ev.h{--c:#6a5fb5;background:transparent;border-style:dashed;border-left-style:solid;font-size:.92rem}
+header{padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px}
+.hdr{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
+h1{font-size:clamp(1.4rem,3vw,1.9rem)}#sub{margin:3px 0 0;font-size:.9rem}
+.act{align-items:center}
+.mn{position:relative}
+.mn summary{list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 13px}
+.mn summary::-webkit-details-marker{display:none}
+.mp{position:absolute;right:0;top:calc(100% + 6px);z-index:35;min-width:220px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 30px -12px rgba(0,0,0,.45);display:grid}
+.mi{display:block;text-align:left;border:0;background:transparent;border-radius:8px;padding:9px 12px;cursor:pointer;color:var(--ink);font-size:1rem}
+.mi:hover{background:var(--accb)}
+.views{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}.views button{white-space:nowrap}
+.bar{margin-bottom:0}
 </style>
 </head>
 <body>
-<header><div class="hd"><h1>Mis árboles genealógicos</h1><p id="sub"></p></div></header>
-<nav aria-label="Navegación"><div class="nv"><div class="tabs" id="tabs"></div><div class="act" id="act"></div></div></nav>
+<header><div class="hd hdr"><div><h1>Mis árboles genealógicos</h1><p id="sub"></p></div><div class="act" id="act"></div></div></header>
+<nav aria-label="Navegación"><div class="nv"><div class="tabs" id="tabs"></div><input id="gs" type="search" placeholder="🔍 Buscar en los 4 árboles…" aria-label="Buscar en todos los árboles"></div></nav>
 <main>
-<div class="vrow"><div class="views" id="views"></div><input id="gs" type="search" placeholder="🔍 Buscar en los 4 árboles…" aria-label="Buscar en todos los árboles"></div>
+<div class="views" id="views"></div>
 <div class="bar" id="bar"></div>
 <div id="pal" class="pal" hidden></div>
 <div id="list"></div>
@@ -194,10 +206,15 @@ function render(){
  const t=$("tabs");t.replaceChildren(...names.map((n,i)=>el("button",{class:i===cur?"on":"",onclick:()=>{cur=i;q="";if(view==="person")location.hash="gen";else render()}},n,el("span",{},people.filter(p=>(p.tree||0)===i).length))));
  $("sub").textContent=loaded?(people.length?people.length+" personas en 4 árboles":"Empieza añadiendo a tu primer familiar"):"";
  const bar=$("bar");bar.hidden=view!=="gen";drawViews();bar.replaceChildren(
-  el("input",{class:"nm",value:names[cur],"aria-label":"Nombre del árbol",onchange:async e=>{names[cur]=e.target.value.trim()||"Árbol "+(cur+1);render();try{await db.doc("meta/trees").set({names})}catch(x){status("No se pudo guardar el nombre")}}}),
-  el("input",{type:"search",placeholder:"Buscar persona…",value:q,"aria-label":"Buscar",oninput:e=>{q=e.target.value;renderList()}}),
+  el("input",{class:"nm",value:names[cur],"aria-label":"Nombre del árbol",title:"Pulsa para cambiar el nombre del árbol",onchange:async e=>{names[cur]=e.target.value.trim()||"Árbol "+(cur+1);render();try{await db.doc("meta/trees").set({names})}catch(x){status("No se pudo guardar el nombre")}}}),
+  
   "");
- $("act").replaceChildren(el("button",{class:"p",onclick:()=>openForm(null)},"+ Añadir"),el("button",{onclick:()=>{palOpen=!palOpen;drawPal()}},"🎨 Apariencia"),el("button",{onclick:backup},"⬇ Copia"),el("label",{class:"btnl"},el("input",{type:"file",accept:".json",style:"display:none",onchange:e=>{const f=e.target.files[0];e.target.value="";if(f)importar(f)}}),"⬆ Importar"),el("button",{onclick:()=>sb.auth.signOut()},"Salir"));
+ const mi=(t,fn)=>el("button",{class:"mi",onclick:e=>{const d=e.currentTarget.closest("details");fn();d.open=false}},t);
+ $("act").replaceChildren(el("button",{class:"p",onclick:()=>openForm(null)},"+ Añadir familiar"),
+  el("details",{class:"mn"},el("summary",{},"⋯ Más"),el("div",{class:"mp"},
+   mi("🎨 Apariencia",()=>{palOpen=!palOpen;drawPal()}),mi("⬇ Copia de seguridad",backup),
+   el("label",{class:"mi"},el("input",{type:"file",accept:".json",style:"display:none",onchange:e=>{const f=e.target.files[0];e.target.value="";if(f)importar(f)}}),"⬆ Importar copia"),
+   mi("Salir",()=>sb.auth.signOut()))));
  renderList()}
 
 function renderGen(){
@@ -311,6 +328,7 @@ function renderDiag(L){const box=el("div",{class:"dg"}),save=()=>{try{localStora
  L.replaceChildren(el("div",{class:"row",style:"margin-bottom:6px;align-items:center;gap:6px 18px"},sl("Ancho de caja","w",120,420,10,v=>v+" px"),sl("Alto de caja","h",50,180,4,v=>v+" px"),sl("Zoom del contenido","c",.7,2.2,.1,v=>Math.round(v*100)+" %"),el("button",{onclick:()=>{dg={w:190,h:66,c:1};save();renderList()}},"Restablecer")),
   el("p",{class:"sm",style:"margin:0 0 8px"},"El tamaño de las cajas y el de su contenido se ajustan por separado. Las líneas discontinuas unen a personas de familias distintas: un hijo con la familia de su otro progenitor, o una pareja que no queda junta. Pulsa una persona para ver su ficha."),box);paintDiag(box)}
 let gq="",tf="";
+document.addEventListener("click",e=>document.querySelectorAll("details.mn[open]").forEach(d=>{if(!d.contains(e.target))d.open=false}));
 const norm=t=>(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 $("gs").addEventListener("input",e=>{gq=e.target.value;if(gq.trim()){if(view!=="search")location.hash="buscar";else renderList()}else if(view==="search")location.hash="gen"});
 function issues(list){const m=new Map(list.map(p=>[p.id,p])),o=[],Y=x=>+yr(x)||0,add=(p,msg,sev)=>o.push({p,msg,sev:sev||"aviso"});
